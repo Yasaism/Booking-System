@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BookSeat — Sistem Reservasi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #0e0f13;
+  --surface:  #16181f;
+  --card:     #1e2028;
+  --border:   #2a2d38;
+  --accent:   #e8c547;
+  --accent2:  #f0a04b;
+  --avail:    #3ecf8e;
+  --booked:   #ef4444;
+  --muted:    #6b7280;
+  --text:     #e8eaf0;
+  --text2:    #9ca3af;
+  --radius:   12px;
+  --shadow:   0 4px 24px rgba(0,0,0,.45);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Header ── */
+header {
+  padding: 28px 40px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.logo {
+  font-family: 'DM Serif Display', serif;
+  font-size: 26px;
+  color: var(--accent);
+  letter-spacing: -.5px;
+}
+.logo span { color: var(--text); }
+
+.stats-bar {
+  display: flex;
+  gap: 20px;
+  font-size: 13px;
+  color: var(--text2);
+}
+.stats-bar strong { color: var(--text); font-weight: 600; }
+
+/* ── Main layout ── */
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 0;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 32px 24px;
+  gap: 32px;
+}
+
+/* ── Seat grid ── */
+.screen-label {
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--accent);
+}
+
+.row-group { display: flex; flex-direction: column; gap: 10px; }
+
+.seat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row-label {
+  width: 22px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.seats-wrap {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Seat button ── */
+.seat {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: 'DM Sans', sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: transform .15s, box-shadow .15s, border-color .15s, background .15s;
+  position: relative;
+  outline: none;
+}
+.seat .seat-id { font-size: 13px; font-weight: 700; }
+.seat .seat-status { font-size: 9px; letter-spacing: .5px; text-transform: uppercase; }
+
+.seat.available {
+  background: rgba(62,207,142,.12);
+  border-color: rgba(62,207,142,.35);
+  color: var(--avail);
+}
+.seat.available:hover {
+  background: rgba(62,207,142,.22);
+  border-color: var(--avail);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(62,207,142,.25);
+}
+.seat.available.selected {
+  background: var(--avail);
+  border-color: var(--avail);
+  color: #0e1a14;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px rgba(62,207,142,.4);
+}
+
+.seat.booked {
+  background: rgba(239,68,68,.1);
+  border-color: rgba(239,68,68,.25);
+  color: var(--booked);
+  cursor: not-allowed;
+  opacity: .75;
+}
+
+.seat.loading {
+  background: rgba(232,197,71,.12);
+  border-color: rgba(232,197,71,.3);
+  color: var(--accent);
+  animation: pulse 1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pulse {
+  0%,100% { opacity: 1; }
+  50%      { opacity: .5; }
+}
+
+/* ── Sidebar panel ── */
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px;
+  height: fit-content;
+  position: sticky;
+  top: 24px;
+  box-shadow: var(--shadow);
+}
+
+.panel-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 20px;
+  color: var(--text);
+  margin-bottom: 20px;
+}
+
+.info-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: var(--text2);
+  min-height: 56px;
+}
+.info-box.has-seat { color: var(--text); }
+.info-box .seat-name { font-size: 16px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+.info-box .seat-meta { font-size: 12px; color: var(--text2); }
+
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  color: var(--text2);
+  margin-bottom: 6px;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-family: 'DM Sans', sans-serif;
+  outline: none;
+  transition: border-color .2s;
+  margin-bottom: 20px;
+}
+input[type="text"]:focus {
+  border-color: var(--accent);
+}
+input[type="text"]::placeholder { color: var(--muted); }
+
+.btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 8px;
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s, opacity .15s;
+  letter-spacing: .3px;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+
+.btn-book {
+  background: var(--accent);
+  color: #1a1500;
+  margin-bottom: 10px;
+}
+.btn-book:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(232,197,71,.35);
+}
+
+.btn-cancel {
+  background: transparent;
+  color: var(--booked);
+  border: 1px solid rgba(239,68,68,.4);
+}
+.btn-cancel:not(:disabled):hover {
+  background: rgba(239,68,68,.1);
+  border-color: var(--booked);
+}
+
+/* ── Toast ── */
+#toast-container {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 999;
+}
+.toast {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-size: 13px;
+  max-width: 320px;
+  box-shadow: var(--shadow);
+  animation: slideIn .25s ease;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.toast.success { border-color: var(--avail); }
+.toast.error   { border-color: var(--booked); }
+.toast.warn    { border-color: var(--accent); }
+.toast-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.toast-msg { color: var(--text); line-height: 1.5; }
+
+@keyframes slideIn {
+  from { opacity:0; transform: translateX(20px); }
+  to   { opacity:1; transform: translateX(0); }
+}
+
+/* ── Legend ── */
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text2);
+}
+.dot {
+  width: 12px; height: 12px;
+  border-radius: 3px;
+}
+.dot.a { background: rgba(62,207,142,.5); border: 1px solid var(--avail); }
+.dot.b { background: rgba(239,68,68,.3); border: 1px solid var(--booked); }
+.dot.c { background: var(--avail); }
+
+/* ── Divider ── */
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 20px 0;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  main { grid-template-columns: 1fr; }
+  .panel { position: static; }
+  header { padding: 20px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Book<span>Seat</span></div>
+  <div class="stats-bar">
+    <div>Tersedia: <strong id="stat-avail">–</strong></div>
+    <div>Terpesan: <strong id="stat-booked">–</strong></div>
+    <div>Total Sukses: <strong id="stat-total">–</strong></div>
+  </div>
+</header>
+
+<main>
+  <!-- Left: Seat map -->
+  <section>
+    <div class="screen-label">PANGGUNG / LAYAR</div>
+    <div class="legend">
+      <div class="legend-item"><div class="dot a"></div> Tersedia</div>
+      <div class="legend-item"><div class="dot b"></div> Terpesan</div>
+      <div class="legend-item"><div class="dot c"></div> Dipilih</div>
+    </div>
+    <div class="row-group" id="seat-grid">
+      <!-- injected by JS -->
+    </div>
+  </section>
+
+  <!-- Right: Booking panel -->
+  <aside>
+    <div class="panel">
+      <div class="panel-title">Reservasi Kursi</div>
+
+      <div class="info-box" id="selected-info">
+        <span style="color:var(--muted);font-size:13px">Pilih kursi di peta untuk melanjutkan.</span>
+      </div>
+
+      <label for="customer-name">Nama Pemesan</label>
+      <input type="text" id="customer-name" placeholder="Masukkan nama lengkap…" maxlength="60"/>
+
+      <button class="btn btn-book" id="btn-book" disabled>Pesan Kursi</button>
+      <button class="btn btn-cancel" id="btn-cancel" disabled>Batalkan Reservasi</button>
+
+      <hr class="divider"/>
+
+      <div style="font-size:12px;color:var(--muted);line-height:1.7">
+        <strong style="color:var(--text2);display:block;margin-bottom:6px">Keamanan Sistem</strong>
+        ✓ Race condition prevention (serialized worker)<br/>
+        ✓ Idempotency key per request<br/>
+        ✓ Optimistic locking (versi data)<br/>
+        ✓ Rate limiting per pengguna<br/>
+        ✓ Context timeout (5 detik)<br/>
+        ✓ Graceful shutdown
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div id="toast-container"></div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let seats       = {};   // id → seat object
+let selectedId  = null;
+let pendingIds  = new Set(); // seats being processed
+
+// ─── Fetch helpers ────────────────────────────────────────────────────────────
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res  = await fetch(path, opts);
+  const data = await res.json();
+  return { ok: res.ok, status: res.status, data };
+}
+
+// ─── Idempotency key ──────────────────────────────────────────────────────────
+function newIdempKey() {
+  return 'idk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+}
+
+// ─── Load & render seats ──────────────────────────────────────────────────────
+async function loadSeats() {
+  const { ok, data } = await api('GET', '/api/seats');
+  if (!ok) return;
+
+  const prev = { ...seats };
+  seats = {};
+  data.seats.forEach(s => seats[s.id] = s);
+
+  renderGrid();
+  updateStats();
+
+  // if selected seat changed externally → refresh info panel
+  if (selectedId && seats[selectedId]) {
+    renderInfoPanel(seats[selectedId]);
+  }
+}
+
+function renderGrid() {
+  const grid = document.getElementById('seat-grid');
+  // Group by row
+  const byRow = {};
+  Object.values(seats).forEach(s => {
+    if (!byRow[s.row]) byRow[s.row] = [];
+    byRow[s.row].push(s);
+  });
+
+  const rows = Object.keys(byRow).sort();
+  grid.innerHTML = '';
+
+  rows.forEach(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'seat-row';
+    rowEl.innerHTML = `<div class="row-label">${row}</div><div class="seats-wrap" id="row-${row}"></div>`;
+    grid.appendChild(rowEl);
+
+    const wrap = rowEl.querySelector('.seats-wrap');
+    byRow[row].sort((a,b) => a.number - b.number).forEach(s => {
+      const btn = makeSeatBtn(s);
+      wrap.appendChild(btn);
+    });
+  });
+}
+
+function makeSeatBtn(s) {
+  const btn = document.createElement('button');
+  btn.className = 'seat';
+  btn.id = 'seat-' + s.id;
+  btn.dataset.id = s.id;
+  btn.innerHTML = `<span class="seat-id">${s.id}</span><span class="seat-status">${s.status === 'available' ? '✓' : '✗'}</span>`;
+
+  if (pendingIds.has(s.id)) {
+    btn.className += ' loading';
+    btn.disabled = true;
+    btn.querySelector('.seat-status').textContent = '…';
+  } else if (s.status === 'available') {
+    btn.className += ' available';
+    if (s.id === selectedId) btn.className += ' selected';
+    btn.addEventListener('click', () => selectSeat(s.id));
+  } else {
+    btn.className += ' booked';
+    btn.title = `Dipesan oleh: ${s.booked_by}`;
+    btn.addEventListener('click', () => {
+      // allow selecting booked seat for cancel
+      selectSeat(s.id);
+    });
+  }
+  return btn;
+}
+
+// ─── Select seat ──────────────────────────────────────────────────────────────
+function selectSeat(id) {
+  // deselect previous
+  if (selectedId) {
+    const prev = document.getElementById('seat-' + selectedId);
+    if (prev) prev.classList.remove('selected');
+  }
+  selectedId = id;
+  const btn = document.getElementById('seat-' + id);
+  if (btn) btn.classList.add('selected');
+
+  renderInfoPanel(seats[id]);
+  updateButtons();
+}
+
+function renderInfoPanel(s) {
+  const box = document.getElementById('selected-info');
+  if (!s) { box.innerHTML = '<span style="color:var(--muted);font-size:13px">Pilih kursi di peta.</span>'; return; }
+  box.className = 'info-box has-seat';
+  const bookedInfo = s.status === 'booked'
+    ? `<div class="seat-meta">Dipesan oleh: <strong>${s.booked_by}</strong></div>`
+    : `<div class="seat-meta" style="color:var(--avail)">Tersedia ✓</div>`;
+  box.innerHTML = `
+    <div class="seat-name">${s.label}</div>
+    ${bookedInfo}
+    <div class="seat-meta" style="margin-top:4px;font-size:11px;color:var(--muted)">Versi data: ${s.version}</div>`;
+}
+
+function updateButtons() {
+  const s = selectedId ? seats[selectedId] : null;
+  const nameInput = document.getElementById('customer-name');
+  document.getElementById('btn-book').disabled   = !s || s.status !== 'available';
+  document.getElementById('btn-cancel').disabled = !s || s.status !== 'booked';
+  if (s && s.status === 'booked') nameInput.value = s.booked_by || '';
+}
+
+// ─── Book ─────────────────────────────────────────────────────────────────────
+document.getElementById('btn-book').addEventListener('click', async () => {
+  const name = document.getElementById('customer-name').value.trim();
+  if (!name) { toast('warn', '⚠', 'Masukkan nama pemesan terlebih dahulu.'); return; }
+  if (!selectedId) return;
+
+  const seat = seats[selectedId];
+  if (!seat) return;
+
+  // optimistic: mark pending
+  setPending(selectedId, true);
+  disableButtons(true);
+
+  const { ok, data } = await api('POST', '/api/book', {
+    seat_id:       selectedId,
+    customer_name: name,
+    idemp_key:     newIdempKey(),
+    version:       seat.version   // optimistic lock
+  });
+
+  if (ok && data.success) {
+    toast('success', '✓', `Kursi <strong>${selectedId}</strong> berhasil dipesan untuk <strong>${name}</strong>!`);
+    selectedId = null;
+    document.getElementById('customer-name').value = '';
+  } else {
+    const msg = data.error || data.message || 'Pemesanan gagal.';
+    toast('error', '✗', msg);
+  }
+
+  setPending(selectedId ?? data?.seat?.id, false);
+  disableButtons(false);
+  await loadSeats();
+  updateButtons();
+});
+
+// ─── Cancel ───────────────────────────────────────────────────────────────────
+document.getElementById('btn-cancel').addEventListener('click', async () => {
+  if (!selectedId) return;
+  const seat = seats[selectedId];
+
+  setPending(selectedId, true);
+  disableButtons(true);
+
+  const { ok, data } = await api('POST', '/api/cancel', {
+    seat_id: selectedId,
+    version: seat.version
+  });
+
+  if (ok && data.success) {
+    toast('success', '✓', `Reservasi kursi <strong>${selectedId}</strong> dibatalkan.`);
+    selectedId = null;
+    document.getElementById('customer-name').value = '';
+  } else {
+    toast('error', '✗', data.error || data.message || 'Pembatalan gagal.');
+  }
+
+  setPending(null, false);
+  disableButtons(false);
+  await loadSeats();
+  updateButtons();
+});
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function setPending(id, flag) {
+  if (!id) return;
+  flag ? pendingIds.add(id) : pendingIds.delete(id);
+  // re-render just that seat
+  const s = seats[id];
+  if (!s) return;
+  const existing = document.getElementById('seat-' + id);
+  if (existing) {
+    const fresh = makeSeatBtn(s);
+    existing.replaceWith(fresh);
+  }
+}
+
+function disableButtons(flag) {
+  document.getElementById('btn-book').disabled   = flag;
+  document.getElementById('btn-cancel').disabled = flag;
+}
+
+function updateStats() {
+  let avail = 0, booked = 0;
+  Object.values(seats).forEach(s => s.status === 'available' ? avail++ : booked++);
+  document.getElementById('stat-avail').textContent  = avail;
+  document.getElementById('stat-booked').textContent = booked;
+
+  api('GET', '/api/stats').then(({ data }) => {
+    document.getElementById('stat-total').textContent = data.total_booked ?? '–';
+  });
+}
+
+// ─── Toast ───────────────────────────────────────────────────────────────────
+function toast(type, icon, msg) {
+  const wrap = document.getElementById('toast-container');
+  const el   = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = `<span class="toast-icon">${icon}</span><span class="toast-msg">${msg}</span>`;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ─── Init & polling ───────────────────────────────────────────────────────────
+loadSeats();
+setInterval(loadSeats, 3000); // poll every 3s so concurrent users see updates
+</script>
+</body>
+</html>
